@@ -1,0 +1,149 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum CriticalityLevel {
+  Low
+  Medium
+  High
+}
+
+enum EventType {
+  complaint
+  inspection
+  maintenance
+}
+
+enum HealthState {
+  Good
+  Warning
+  Critical
+}
+
+enum AlertStatus {
+  Open
+  Acknowledged
+  Resolved
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  password  String
+  name      String
+  role      String   @default("admin")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("users")
+}
+
+model AssetType {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  description String?
+  assets      Asset[]
+
+  @@map("asset_types")
+}
+
+model Asset {
+  id               Int              @id @default(autoincrement())
+  name             String
+  assetTypeId      Int              @map("asset_type_id")
+  assetType        AssetType        @relation(fields: [assetTypeId], references: [id])
+  latitude         Float
+  longitude        Float
+  ward             String
+  installDate      DateTime         @map("install_date")
+  criticalityLevel CriticalityLevel @default(Medium) @map("criticality_level")
+  metadata         Json?
+  createdAt        DateTime         @default(now()) @map("created_at")
+
+  telemetry       Telemetry[]
+  events          Event[]
+  healthSnapshots HealthSnapshot[]
+  anomalies       Anomaly[]
+  alerts          Alert[]
+
+  @@map("assets")
+}
+
+model Telemetry {
+  id         Int      @id @default(autoincrement())
+  assetId    Int      @map("asset_id")
+  asset      Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  signalType String   @map("signal_type")
+  value      Float
+  timestamp  DateTime @default(now())
+
+  @@index([assetId, timestamp])
+  @@map("telemetry")
+}
+
+model Event {
+  id          Int       @id @default(autoincrement())
+  assetId     Int       @map("asset_id")
+  asset       Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  eventType   EventType @map("event_type")
+  severity    String
+  description String?
+  timestamp   DateTime  @default(now())
+
+  @@index([assetId, timestamp])
+  @@map("events")
+}
+
+model HealthSnapshot {
+  id         Int         @id @default(autoincrement())
+  assetId    Int         @map("asset_id")
+  asset      Asset       @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  score      Float
+  state      HealthState
+  reasons    Json
+  computedAt DateTime    @default(now()) @map("computed_at")
+
+  @@index([assetId, computedAt])
+  @@map("health_snapshots")
+}
+
+model Anomaly {
+  id           Int      @id @default(autoincrement())
+  assetId      Int      @map("asset_id")
+  asset        Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  anomalyScore Float    @map("anomaly_score")
+  signalType   String   @map("signal_type")
+  description  String?
+  detectedAt   DateTime @default(now()) @map("detected_at")
+
+  @@index([assetId, detectedAt])
+  @@map("anomalies")
+}
+
+model Alert {
+  id        Int         @id @default(autoincrement())
+  assetId   Int         @map("asset_id")
+  asset     Asset       @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  title     String
+  severity  String
+  status    AlertStatus @default(Open)
+  createdAt DateTime    @default(now()) @map("created_at")
+
+  @@index([assetId])
+  @@map("alerts")
+}
+
+model Rule {
+  id          Int      @id @default(autoincrement())
+  key         String   @unique
+  value       Float
+  description String?
+  category    String
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@map("rules")
+}
